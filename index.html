@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>러닝 대시보드</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f5f6f8; --surface-1:#ffffff; --text-primary:#191919; --text-secondary:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --line:#e4e6ea;
+  --series-1:#257de0; --series-2:#f47230;
+  --good:#006c10; --warn:#9a6500; --bad:#c0392b;
+  --f:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#111111; --surface-1:#191919; --text-primary:#efefef; --text-secondary:#9c9c9c;
+  --grid:#303030; --axis:#474747; --line:#2a2a2a;
+  --series-1:#338ced; --series-2:#e76624;
+  --good:#53c556; --warn:#e0a63a; --bad:#ff7b6b;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--f);background:var(--bg);color:var(--text-primary);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.01em}
+.sub{font-size:13px;color:var(--text-secondary)}
+.sub b{font-weight:600;color:var(--text-primary)}
+.seg{display:inline-flex;background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--text-secondary);font:inherit;font-size:14px;padding:6px 12px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--text-primary);color:var(--surface-1);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:14px;padding:16px}
+.kpi .l{font-size:13px;color:var(--text-secondary)}
+.kpi .v{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:4px}
+.kpi .v small{font-size:15px;font-weight:500;color:var(--text-secondary);margin-left:3px}
+.kpi .s{font-size:12.5px;color:var(--text-secondary);margin-top:4px}
+.up{color:var(--good)}.down{color:var(--text-secondary)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;margin-top:6px}
+.tag i{font-style:normal}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+.card h2{font-size:16px;font-weight:700}
+.card .d{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--text-secondary);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.chart{position:relative;margin-top:10px}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{font-family:var(--f);font-size:11px;fill:var(--text-secondary)}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.14);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:5}
+.tip b{font-size:13px}
+.tip .k{color:var(--text-secondary)}
+.tip .sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}
+th{font-weight:500;color:var(--text-secondary);text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);font-size:12px}
+td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+@media (max-width:520px){.opt{display:none}}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+.tbl{overflow-x:auto}
+.empty{padding:40px 16px;text-align:center;color:var(--text-secondary)}
+.note{font-size:12.5px;color:var(--warn);margin-top:10px}
+footer{text-align:center;font-size:12px;color:var(--text-secondary);margin-top:28px}
+@media (min-width:760px){
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  .grid{grid-template-columns:1fr 1fr}
+  .wide{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🏃 러닝 대시보드</h1>
+      <div class="sub" id="sync">불러오는 중…</div>
+    </div>
+    <div class="seg" id="range" role="group" aria-label="기간">
+      <button data-w="12">12주</button><button data-w="26" class="on">6개월</button><button data-w="52">1년</button>
+    </div>
+  </header>
+
+  <div id="app">
+    <section class="kpis" id="kpis"></section>
+    <div class="grid">
+      <section class="card wide">
+        <h2>주간 거리</h2><div class="d" id="weekD"></div>
+        <div class="chart" id="cWeek"></div>
+      </section>
+      <section class="card">
+        <h2>체력과 피로</h2><div class="d">체력(CTL)은 6주, 피로(ATL)는 1주 동안의 훈련량 평균이에요</div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>체력</span><span><i style="background:var(--series-2)"></i>피로</span></div>
+        <div class="chart" id="cFit"></div>
+      </section>
+      <section class="card">
+        <h2>러닝별 평균 페이스</h2><div class="d">점 하나가 러닝 한 번 · 위로 갈수록 빨라요 · 점이 클수록 긴 거리</div>
+        <div class="chart" id="cPace"></div>
+      </section>
+      <section class="card wide">
+        <h2>최근 러닝</h2>
+        <div class="tbl"><table id="recent"></table></div>
+        <div class="note" id="hiddenNote" hidden></div>
+      </section>
+    </div>
+  </div>
+  <footer>가민 → intervals.icu → GitHub Actions(30분마다) 자동 갱신</footer>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pDate=s=>{const [y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
+const monday=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(0,0,0,0);return x};
+const fmtPace=s=>!s||!isFinite(s)?'—':Math.floor(s/60)+':'+pad(Math.round(s%60)%60);
+const fmtDur=s=>{if(!s)return'—';const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?h+'시간 '+m+'분':m+'분'};
+const hms=s=>{if(!s)return'—';const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+pad(m):m)+':'+pad(x)};
+const km=v=>v>=100?Math.round(v).toLocaleString('ko-KR'):v.toFixed(1);
+const md=d=>(d.getMonth()+1)+'/'+d.getDate();
+const NS='http://www.w3.org/2000/svg';
+const TYPE={Run:'러닝',TrailRun:'트레일',VirtualRun:'실내',TreadmillRun:'트레드밀'};
+
+let D=null,W=26;
+
+fetch('data/running.json?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D=j;render()})
+ .catch(()=>{$('sync').textContent='아직 데이터가 없어요';$('app').innerHTML='<div class="card empty">첫 동기화가 끝나면 여기에 기록이 보여요.<br>GitHub 저장소의 Actions 탭에서 진행 상황을 볼 수 있어요.</div>'});
+
+$('range').onclick=e=>{const b=e.target.closest('button');if(!b)return;W=+b.dataset.w;
+  [...$('range').children].forEach(x=>x.classList.toggle('on',x===b));render()};
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>D&&render(),150)});
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>D&&render());
+
+function render(){
+  const runs=D.runs.map(r=>({...r,date:pDate(r.t),pace:r.km?r.sec/r.km:null}));
+  const now=new Date();
+  // 동기화 시각
+  if(D.updated){const mins=Math.round((now-new Date(D.updated))/6e4);
+    $('sync').innerHTML=`마지막 새 기록 반영 <b>${mins<1?'방금':mins<60?mins+'분 전':mins<1440?Math.round(mins/60)+'시간 전':Math.round(mins/1440)+'일 전'}</b> · 러닝 ${runs.length}회`}
+  kpis(runs,now);
+  weekly(runs,now);
+  fitness(now);
+  paceChart(runs,now);
+  recent(runs);
+}
+
+/* ---------- KPI ---------- */
+function sum(rs){return rs.reduce((a,r)=>a+r.km,0)}
+function kpis(runs,now){
+  const wk=monday(now),pwk=new Date(wk);pwk.setDate(pwk.getDate()-7);
+  const pwkSame=new Date(pwk.getTime()+(now-wk));
+  const mo=new Date(now.getFullYear(),now.getMonth(),1),pmo=new Date(now.getFullYear(),now.getMonth()-1,1);
+  const pmoSame=new Date(pmo.getFullYear(),pmo.getMonth(),Math.min(now.getDate(),new Date(pmo.getFullYear(),pmo.getMonth()+1,0).getDate()),23,59);
+  const yr=new Date(now.getFullYear(),0,1);
+  const between=(a,b)=>runs.filter(r=>r.date>=a&&r.date<=b);
+  const tw=between(wk,now),lw=between(pwk,pwkSame),tm=between(mo,now),lm=between(pmo,pmoSame),ty=between(yr,now);
+  const delta=(a,b)=>{const d=a-b;if(Math.abs(d)<.05)return'지난번 같은 시점과 같아요';return`지난${''} 같은 시점보다 <span class="${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(1)}km</span>`};
+  // 최근 4주 페이스
+  const f4=new Date(now);f4.setDate(f4.getDate()-28);const r4=runs.filter(r=>r.date>=f4&&r.type!=='TrailRun');
+  const p4=sum(r4)?r4.reduce((a,r)=>a+r.sec,0)/sum(r4):null;
+  const f8=new Date(now);f8.setDate(f8.getDate()-56);const r8=runs.filter(r=>r.date>=f8&&r.date<f4&&r.type!=='TrailRun');
+  const p8=sum(r8)?r8.reduce((a,r)=>a+r.sec,0)/sum(r8):null;
+  const pd=p4&&p8?p8-p4:null;
+  // 컨디션
+  const last=D.fitness[D.fitness.length-1];let cond='';
+  if(last&&last.ctl!=null){const form=last.ctl-last.atl;
+    const st=form>5?['😌','상쾌해요','var(--good)']:form>=-10?['🙂','적당해요','var(--text-primary)']:form>=-30?['💪','훈련 중 (피로 쌓이는 중)','var(--warn)']:['🥵','과훈련 주의','var(--bad)'];
+    cond=`<div class="card kpi"><div class="l">오늘 컨디션</div><div class="v num">${form>0?'+':''}${Math.round(form)}<small>폼</small></div>
+      <div class="tag" style="color:${st[2]}"><i>${st[0]}</i>${st[1]}</div><div class="s num">체력 ${Math.round(last.ctl)} · 피로 ${Math.round(last.atl)}</div></div>`}
+  $('kpis').innerHTML=
+   `<div class="card kpi"><div class="l">이번 주</div><div class="v num">${km(sum(tw))}<small>km</small></div><div class="s num">${tw.length}회 · ${delta(sum(tw),sum(lw)).replace('지난','지난주')}</div></div>`+
+   `<div class="card kpi"><div class="l">이번 달</div><div class="v num">${km(sum(tm))}<small>km</small></div><div class="s num">${tm.length}회 · ${delta(sum(tm),sum(lm)).replace('지난','지난달')}</div></div>`+
+   `<div class="card kpi"><div class="l">${now.getFullYear()}년 누적</div><div class="v num">${km(sum(ty))}<small>km</small></div><div class="s num">${ty.length}회 · 상승고도 ${Math.round(ty.reduce((a,r)=>a+(r.up||0),0)).toLocaleString('ko-KR')}m</div></div>`+
+   (cond||`<div class="card kpi"><div class="l">최근 4주 평균 페이스</div><div class="v num">${fmtPace(p4)}<small>/km</small></div><div class="s num">${pd==null?'트레일 제외':pd>0?`<span class="up">▲ ${Math.round(pd)}초 빨라짐</span>`:`<span class="down">${Math.round(-pd)}초 느려짐</span>`}</div></div>`);
+}
+
+/* ---------- 공통: SVG & 툴팁 ---------- */
+function frame(el,h){
+  el.innerHTML='';const w=Math.max(280,el.clientWidth);
+  const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.setAttribute('height',h);
+  el.appendChild(svg);const tip=document.createElement('div');tip.className='tip';el.appendChild(tip);
+  return {svg,tip,w,h};
+}
+function E(p,tag,a,txt){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e}
+function nice(max,n=4){if(max<=0)return[0,1];const raw=max/n,mag=Math.pow(10,Math.floor(Math.log10(raw)));const st=[1,2,2.5,5,10].map(s=>s*mag).find(s=>s>=raw);const out=[];for(let v=0;v<=max+st*.001||out.length<2;v+=st){out.push(+v.toFixed(6));if(v>=max)break}return out}
+function yAxis(g,ticks,y,x0,x1,fmt){ticks.forEach(t=>{E(g,'line',{x1:x0,x2:x1,y1:y(t),y2:y(t),stroke:t===ticks[0]?css('--axis'):css('--grid'),'stroke-width':1});E(g,'text',{x:x0-6,y:y(t)+4,'text-anchor':'end'},fmt(t))})}
+function showTip(c,html,px,py){c.tip.innerHTML=html;c.tip.style.opacity=1;const tw=c.tip.offsetWidth,th=c.tip.offsetHeight;
+  let l=px+12;if(l+tw>c.w)l=px-tw-12;if(l<0)l=Math.max(0,c.w-tw);c.tip.style.left=l+'px';c.tip.style.top=Math.max(0,py-th-8)+'px'}
+function hideTip(c){c.tip.style.opacity=0}
+
+/* ---------- 주간 거리 막대 ---------- */
+function weekly(runs,now){
+  const end=monday(now),weeks=[];
+  for(let i=W-1;i>=0;i--){const s=new Date(end);s.setDate(s.getDate()-7*i);weeks.push({s,km:0,n:0,sec:0,up:0})}
+  runs.forEach(r=>{const k=monday(r.date).getTime();const w=weeks.find(x=>x.s.getTime()===k);if(w){w.km+=r.km;w.n++;w.sec+=r.sec||0;w.up+=r.up||0}});
+  const done=weeks.slice(0,-1).filter(w=>w.n);const avg=done.length?done.reduce((a,w)=>a+w.km,0)/(weeks.length-1):0;
+  $('weekD').textContent=`단위 km · 최근 ${W}주 · 주 평균 ${avg.toFixed(1)}km · 최대 ${Math.max(...weeks.map(w=>w.km)).toFixed(1)}km`;
+  const c=frame($('cWeek'),220),L=36,R=6,T=10,B=24,iw=c.w-L-R,ih=c.h-T-B;
+  const ticks=nice(Math.max(10,...weeks.map(w=>w.km)));const top=ticks[ticks.length-1];
+  const y=v=>T+ih-v/top*ih;const g=E(c.svg,'g',{});
+  yAxis(g,ticks,y,L,c.w-R,v=>v+'');
+  const bw=iw/weeks.length,barW=Math.max(2,Math.min(28,bw-2));
+  const every=Math.ceil(weeks.length/(c.w<500?5:9));
+  weeks.forEach((w,i)=>{
+    const x=L+i*bw+(bw-barW)/2,h=ih-(y(w.km)-T),yy=y(w.km);
+    if(w.km>0){const r=Math.min(4,barW/2,h);
+      E(g,'path',{d:`M${x},${T+ih} V${yy+r} Q${x},${yy} ${x+r},${yy} H${x+barW-r} Q${x+barW},${yy} ${x+barW},${yy+r} V${T+ih}Z`,fill:css('--series-1'),opacity:i===weeks.length-1?.55:1})}
+    if((weeks.length-1-i)%every===0)E(g,'text',{x:L+i*bw+bw/2,y:c.h-6,'text-anchor':'middle'},i===weeks.length-1?'이번 주':md(w.s));
+    const hit=E(g,'rect',{x:L+i*bw,y:T,width:bw,height:ih,fill:'transparent'});
+    const on=ev=>{const e=new Date(w.s);e.setDate(e.getDate()+6);const rect=c.svg.getBoundingClientRect(),sx=rect.width/c.w;
+      showTip(c,`<b>${md(w.s)} – ${md(e)}${i===weeks.length-1?' (진행 중)':''}</b><br><span class="num">${w.km.toFixed(1)}km</span> <span class="k">· ${w.n}회 · ${fmtDur(w.sec)}${w.up?` · ↑${Math.round(w.up)}m`:''}</span>`,(L+i*bw+bw/2)*sx,yy*sx)};
+    hit.addEventListener('mouseenter',on);hit.addEventListener('touchstart',on,{passive:true});hit.addEventListener('mouseleave',()=>hideTip(c));
+  });
+  if(avg>0)E(g,'line',{x1:L,x2:c.w-R,y1:y(avg),y2:y(avg),stroke:css('--text-secondary'),'stroke-dasharray':'3 4','stroke-width':1,'pointer-events':'none'});
+}
+
+/* ---------- 체력·피로 선 ---------- */
+function fitness(now){
+  const el=$('cFit');const from=new Date(now);from.setDate(from.getDate()-W*7);
+  const pts=D.fitness.filter(f=>f.d&&pDate(f.d)>=from).map(f=>({...f,date:pDate(f.d)}));
+  if(pts.length<2){el.innerHTML='<div class="empty">체력 지표가 아직 없어요</div>';return}
+  const c=frame(el,220),L=30,R=44,T=10,B=24,iw=c.w-L-R,ih=c.h-T-B;
+  const t0=pts[0].date.getTime(),t1=pts[pts.length-1].date.getTime();
+  const x=d=>L+(d.getTime()-t0)/(t1-t0||1)*iw;
+  const ticks=nice(Math.max(10,...pts.map(p=>Math.max(p.ctl||0,p.atl||0))));const top=ticks[ticks.length-1];
+  const y=v=>T+ih-v/top*ih;const g=E(c.svg,'g',{});
+  yAxis(g,ticks,y,L,c.w-R,v=>v+'');
+  for(let i=0;i<4;i++){const p=pts[Math.round(i*(pts.length-1)/3)];E(g,'text',{x:x(p.date),y:c.h-6,'text-anchor':i===0?'start':i===3?'end':'middle'},md(p.date))}
+  const series=[['atl','피로','--series-2'],['ctl','체력','--series-1']];
+  series.forEach(([k,lab,col])=>{const ps=pts.filter(p=>p[k]!=null);
+    E(g,'path',{d:ps.map((p,i)=>(i?'L':'M')+x(p.date).toFixed(1)+','+y(p[k]).toFixed(1)).join(''),fill:'none',stroke:css(col),'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});
+    const l=ps[ps.length-1];E(g,'text',{x:x(l.date)+6,y:y(l[k])+(k==='ctl'&&Math.abs(y(l.ctl)-y(l.atl))<12?(l.ctl>l.atl?-4:10):(k==='atl'&&Math.abs(y(l.ctl)-y(l.atl))<12?(l.atl>l.ctl?-4:10):4)),style:'fill:var(--text-primary);font-weight:600'},lab+' '+Math.round(l[k]))});
+  const cross=E(g,'line',{y1:T,y2:T+ih,stroke:css('--axis'),'stroke-width':1,opacity:0});
+  const dots=series.map(([k,,col])=>E(g,'circle',{r:4,fill:css(col),stroke:css('--surface-1'),'stroke-width':2,opacity:0}));
+  const hit=E(g,'rect',{x:L,y:T,width:iw,height:ih,fill:'transparent'});
+  const move=ev=>{const rect=c.svg.getBoundingClientRect(),sx=rect.width/c.w;const cx=((ev.touches?ev.touches[0].clientX:ev.clientX)-rect.left)/sx;
+    const t=t0+(cx-L)/iw*(t1-t0);let p=pts[0];pts.forEach(q=>{if(Math.abs(q.date-t)<Math.abs(p.date-t))p=q});
+    cross.setAttribute('x1',x(p.date));cross.setAttribute('x2',x(p.date));cross.setAttribute('opacity',1);
+    series.forEach(([k],i)=>{if(p[k]==null)return;dots[i].setAttribute('cx',x(p.date));dots[i].setAttribute('cy',y(p[k]));dots[i].setAttribute('opacity',1)});
+    const form=p.ctl-p.atl;
+    showTip(c,`<b>${p.date.getMonth()+1}월 ${p.date.getDate()}일</b><br><span class="sw" style="background:${css('--series-1')}"></span>체력 <span class="num">${Math.round(p.ctl)}</span><br><span class="sw" style="background:${css('--series-2')}"></span>피로 <span class="num">${Math.round(p.atl)}</span><br><span class="k">폼 ${form>0?'+':''}${Math.round(form)}${p.rhr?` · 안정심박 ${p.rhr}`:''}${p.sleep?` · 수면 ${p.sleep}h`:''}</span>`,x(p.date)*sx,T*sx+30)};
+  hit.addEventListener('mousemove',move);hit.addEventListener('touchmove',move,{passive:true});hit.addEventListener('touchstart',move,{passive:true});
+  hit.addEventListener('mouseleave',()=>{hideTip(c);cross.setAttribute('opacity',0);dots.forEach(d=>d.setAttribute('opacity',0))});
+}
+
+/* ---------- 페이스 점 ---------- */
+function paceChart(runs,now){
+  const el=$('cPace');const from=new Date(now);from.setDate(from.getDate()-W*7);
+  const rs=runs.filter(r=>r.date>=from&&r.pace&&r.km>=1&&r.pace>150&&r.pace<1200);
+  if(rs.length<2){el.innerHTML='<div class="empty">이 기간 러닝이 부족해요</div>';return}
+  const c=frame(el,220),L=40,R=8,T=12,B=24,iw=c.w-L-R,ih=c.h-T-B;
+  const t0=from.getTime(),t1=now.getTime();const x=d=>L+(d.getTime()-t0)/(t1-t0)*iw;
+  const ps=rs.map(r=>r.pace).sort((a,b)=>a-b);const lo=Math.floor(ps[0]/30)*30,hi=Math.ceil(ps[ps.length-1]/30)*30||lo+60;
+  const y=v=>T+(v-lo)/(hi-lo||1)*ih; // 빠를수록 위
+  const g=E(c.svg,'g',{});const step=(hi-lo)>360?120:(hi-lo)>150?60:30;
+  for(let v=lo;v<=hi;v+=step){E(g,'line',{x1:L,x2:c.w-R,y1:y(v),y2:y(v),stroke:css(v===hi?'--axis':'--grid')});E(g,'text',{x:L-6,y:y(v)+4,'text-anchor':'end'},fmtPace(v))}
+  for(let i=0;i<4;i++){const d=new Date(t0+i*(t1-t0)/3);E(g,'text',{x:x(d),y:c.h-6,'text-anchor':i===0?'start':i===3?'end':'middle'},md(d))}
+  const maxKm=Math.max(...rs.map(r=>r.km));
+  rs.forEach(r=>{const cx=x(r.date),cy=y(r.pace),rad=4+Math.sqrt(r.km/maxKm)*6;
+    const dot=E(g,'circle',{cx,cy,r:rad,fill:css('--series-1'),'fill-opacity':r.type==='TrailRun'?.35:.75,stroke:css('--surface-1'),'stroke-width':2});
+    const hit=E(g,'circle',{cx,cy,r:Math.max(rad,11),fill:'transparent'});
+    const on=()=>{const sx=c.svg.getBoundingClientRect().width/c.w;dot.setAttribute('stroke',css('--text-primary'));
+      showTip(c,`<b>${r.date.getMonth()+1}월 ${r.date.getDate()}일 · ${TYPE[r.type]||r.type}</b><br><span class="num">${fmtPace(r.pace)}/km</span> <span class="k">· ${r.km.toFixed(1)}km${r.hr?` · 심박 ${r.hr}`:''}${r.up?` · ↑${r.up}m`:''}</span>`,cx*sx,cy*sx)};
+    hit.addEventListener('mouseenter',on);hit.addEventListener('touchstart',on,{passive:true});
+    hit.addEventListener('mouseleave',()=>{hideTip(c);dot.setAttribute('stroke',css('--surface-1'))});
+  });
+  E(g,'text',{x:c.w-R,y:T-2,'text-anchor':'end'},'흐린 점 = 트레일');
+}
+
+/* ---------- 최근 러닝 표 ---------- */
+function recent(runs){
+  const rs=runs.slice(-15).reverse();
+  $('recent').innerHTML='<thead><tr><th>날짜</th><th class="opt">종류</th><th>거리</th><th>시간</th><th>페이스</th><th>심박</th><th class="opt">상승</th></tr></thead><tbody>'+
+   rs.map(r=>`<tr class="num"><td>${r.date.getMonth()+1}/${r.date.getDate()} <span style="color:var(--text-secondary)">${'일월화수목금토'[r.date.getDay()]}</span></td><td class="opt">${TYPE[r.type]||r.type}</td><td>${r.km.toFixed(2)}km</td><td>${hms(r.sec)}</td><td>${fmtPace(r.pace)}</td><td>${r.hr||'—'}</td><td class="opt">${r.up!=null?r.up+'m':'—'}</td></tr>`).join('')+'</tbody>';
+  const n=$('hiddenNote');n.hidden=!D.hiddenRuns;
+  if(D.hiddenRuns)n.textContent=`⚠️ 내용이 비어서 온 러닝 ${D.hiddenRuns}개는 빼고 보여줘요 (원본 서비스의 API 제한)`;
+}
+</script>
+</body>
+</html>
