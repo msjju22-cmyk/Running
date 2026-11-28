@@ -8,7 +8,10 @@ GitHub Actions에서 주기적으로 실행된다. 필요한 환경변수:
 import base64, datetime as dt, json, os, sys, urllib.request, urllib.error
 
 KEY = os.environ.get("INTERVALS_API_KEY", "").strip()
-AID = os.environ.get("INTERVALS_ATHLETE_ID", "").strip() or "0"
+AID = os.environ.get("INTERVALS_ATHLETE_ID", "").strip().strip("/") or "0"
+if AID.isdigit() and AID != "0":
+    AID = "i" + AID  # 숫자만 넣었으면 앞에 i 붙이기
+print(f"Athlete ID 형식: {AID[:1]}{'*' * (len(AID) - 1)} ({len(AID)}자), API 키 길이: {len(os.environ.get('INTERVALS_API_KEY', '').strip())}자")
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
 RUN_TYPES = {"Run", "TrailRun", "VirtualRun", "TreadmillRun"}
 
@@ -21,13 +24,16 @@ AUTH = "Basic " + base64.b64encode(f"API_KEY:{KEY}".encode()).decode()
 def get(path, **params):
     q = "&".join(f"{k}={v}" for k, v in params.items())
     url = f"https://intervals.icu/api/v1/athlete/{AID}/{path}?{q}"
-    req = urllib.request.Request(url, headers={"Authorization": AUTH, "Accept": "application/json"})
+    req = urllib.request.Request(url, headers={"Authorization": AUTH, "Accept": "application/json", "User-Agent": "running-dashboard/1.0 (GitHub Actions)"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         hint = {401: "API 키를 확인하세요", 403: "권한이 없습니다 (Athlete ID 확인)", 404: "Athlete ID 를 확인하세요"}.get(e.code, "")
-        sys.exit(f"intervals.icu 요청 실패 {e.code} {path} {hint}")
+        body = e.read()[:300].decode("utf-8", "replace")
+        sys.exit(f"intervals.icu 요청 실패 {e.code} {path} {hint} | 응답: {body}")
+    except urllib.error.URLError as e:
+        sys.exit(f"intervals.icu 연결 실패 {path}: {e.reason}")
 
 
 def num(v, nd=1):
